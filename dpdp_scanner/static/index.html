@@ -31,13 +31,12 @@
       <div class="flex flex-wrap items-center gap-3">
         <div class="flex-1 min-w-[260px]">
           <label class="block text-xs font-medium text-slate-500 mb-1">GitHub Repo URL or Local Folder Path</label>
-          <input id="target-path" type="text" placeholder="e.g. https://github.com/owner/repo or C:\path\to\project (blank = demo repo)"
+          <input id="target-path" type="text" placeholder="e.g. https://github.com/owner/repo or C:\path\to\project"
                  onkeydown="if(event.key==='Enter') runScan()"
                  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div class="flex items-end gap-2 pt-4">
           <button id="btn-scan" onclick="runScan()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white transition">Scan Target</button>
-          <button id="btn-demo" onclick="runDemoScan()" class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-800 border border-slate-300 transition">Scan Demo Startup</button>
         </div>
       </div>
       <div id="scan-status" class="hidden text-xs px-3 py-2 rounded-lg"></div>
@@ -102,7 +101,7 @@
     <!-- PII Type Breakdown Pills -->
     <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
       <h2 class="text-sm font-semibold text-slate-800 mb-2">PII Data Map Breakdown</h2>
-      <div id="pii-pills" class="flex flex-wrap gap-2 text-xs text-slate-500">Enter a GitHub URL or folder path and click Scan Target (or click Scan Demo Startup).</div>
+      <div id="pii-pills" class="flex flex-wrap gap-2 text-xs text-slate-500">Enter a GitHub URL or folder path and click Scan Target.</div>
     </section>
 
     <!-- Tabs -->
@@ -214,7 +213,7 @@
       if (!LAST_REPORT) {
         titleEl.textContent = 'No Scan Results Yet';
         subEl.textContent = 'Run a scan first to inspect detailed findings.';
-        bodyEl.innerHTML = '<p class="text-slate-500">Enter a GitHub URL or folder path above, or click Scan Demo Startup.</p>';
+        bodyEl.innerHTML = '<p class="text-slate-500">Enter a GitHub URL or folder path above and click Scan Target.</p>';
         return;
       }
 
@@ -427,29 +426,14 @@
 
     function setScanning(busy, label = 'Scanning...') {
       const b1 = document.getElementById('btn-scan');
-      const b2 = document.getElementById('btn-demo');
       b1.disabled = busy;
-      b2.disabled = busy;
       b1.textContent = busy ? label : 'Scan Target';
-    }
-
-    async function runDemoScan() {
-      setScanStatus('');
-      setScanning(true, 'Scanning demo...');
-      try {
-        const res = await fetch('/api/scan/demo');
-        const data = await res.json();
-        renderReport(data);
-        setScanStatus(`Scanned: ${data.summary.target_path}`, 'info');
-      } finally {
-        setScanning(false);
-      }
     }
 
     async function runScan() {
       const target = document.getElementById('target-path').value.trim();
       if (!target) {
-        setScanStatus('Please enter a GitHub repo URL or local folder path, or click "Scan Demo Startup".', 'error');
+        setScanStatus('Please enter a GitHub repo URL or local folder path.', 'error');
         return;
       }
       const isGh = target.toLowerCase().includes('github.com/');
@@ -487,7 +471,7 @@
       document.getElementById('kpi-leaks').textContent = '0';
       document.getElementById('kpi-consent').textContent = '0';
       document.getElementById('kpi-retention').textContent = '0';
-      document.getElementById('pii-pills').innerHTML = '<span class="text-slate-400">No scan run yet. Enter a GitHub repo URL or folder path above, or click Scan Demo Startup.</span>';
+      document.getElementById('pii-pills').innerHTML = '<span class="text-slate-400">No scan run yet. Enter a GitHub repo URL or folder path above.</span>';
       document.getElementById('flow-columns').innerHTML = '<div class="col-span-5 text-xs text-slate-400">Run a scan to view discovered Data Flow layers.</div>';
       document.getElementById('flow-paths').innerHTML = '<p class="text-slate-400">No lineage paths yet.</p>';
       document.getElementById('leaks-body').innerHTML = '<tr><td colspan="7" class="py-4 text-slate-400">Run a scan to inspect leaks.</td></tr>';
