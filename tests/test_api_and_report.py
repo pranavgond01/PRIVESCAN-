@@ -42,7 +42,7 @@ def test_fastapi_endpoints():
 
     r_ui = client.get("/")
     assert r_ui.status_code == 200
-    assert "DPDP Compliance" in r_ui.text
+    assert "PRIVESCAN" in r_ui.text
 
     r_demo = client.get("/api/scan/demo")
     assert r_demo.status_code == 200

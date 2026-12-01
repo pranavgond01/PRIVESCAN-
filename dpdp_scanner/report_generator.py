@@ -38,7 +38,7 @@ def generate_pdf_report(report: ScanReport, output_path: str | Path | None = Non
         rightMargin=16 * mm,
         topMargin=16 * mm,
         bottomMargin=16 * mm,
-        title="DPDP Act 2023 Compliance Audit Report",
+        title="PRIVESCAN — Intelligent Data Privacy & PII Audit Report",
     )
 
     styles = getSampleStyleSheet()
@@ -81,7 +81,7 @@ def generate_pdf_report(report: ScanReport, output_path: str | Path | None = Non
     story = []
 
     # Header
-    story.append(_p("DPDP Act 2023 — Data Privacy & Compliance Audit Report", title_style))
+    story.append(_p("PRIVESCAN — Intelligent Data Privacy & PII Audit Report", title_style))
     story.append(
         _p(
             f"Target: {summary['target_path']} | Scanned At: {summary['scanned_at'][:19]} UTC",

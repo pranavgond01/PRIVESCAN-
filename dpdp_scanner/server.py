@@ -18,8 +18,8 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 DEFAULT_DEMO_PATH = BASE_DIR / "sample_startup_repo"
 
 app = FastAPI(
-    title="DPDP Act Compliance Scanner (India)",
-    description="AI-ready Data Privacy & DPDP Act 2023 Compliance Scanner",
+    title="PRIVESCAN | Intelligent Data Privacy & PII Scanner",
+    description="Intelligent Data Privacy, PII & DPDP Act 2023 Compliance Scanner",
     version="0.1.0",
 )
 

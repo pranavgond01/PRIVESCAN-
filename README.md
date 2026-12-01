@@ -1,4 +1,4 @@
-# DPDP Act 2023 Compliance & PII Scanner (India) 🇮🇳
+# PRIVESCAN | Intelligent Data Privacy & PII Scanner 🇮🇳
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)

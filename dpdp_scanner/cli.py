@@ -12,7 +12,7 @@ from .report_generator import generate_json_report, generate_pdf_report
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="dpdp-scan",
-        description="DPDP Act 2023 Data Privacy & Compliance Scanner (India)",
+        description="PRIVESCAN | Intelligent Data Privacy & PII Scanner (DPDP Act 2023)",
     )
     parser.add_argument(
         "target",
@@ -28,7 +28,7 @@ def main() -> None:
     s = report.summary()
 
     print("=" * 64)
-    print("DPDP Act 2023 Compliance Scanner - Audit Summary")
+    print("PRIVESCAN | Intelligent Data Privacy & PII Scanner")
     print("=" * 64)
     print(f"Target           : {s['target_path']}")
     print(f"Compliance Score : {s['compliance_score']}/100 (Risk: {s['risk_level']})")
