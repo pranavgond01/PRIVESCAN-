@@ -153,7 +153,6 @@ python -m pytest -p no:cacheprovider -v
 | `GET` | `/` | Interactive Web Dashboard |
 | `GET` | `/api/health` | Service health check |
 | `POST` | `/api/scan` | Scan a local directory or public GitHub URL (`{"target_path": "..."}`) |
-| `GET` | `/api/scan/demo` | Scan the built-in `sample_startup_repo` |
 | `GET` | `/api/report/pdf` | Download executive PDF audit report |
 | `GET` | `/api/report/json` | Download structured JSON audit report |
 
