@@ -1,0 +1,17 @@
+[project]
+name = "dpdp-scanner"
+version = "0.1.0"
+description = "DPDP Act 2023 Data Privacy & Compliance Scanner for Indian software, databases, and logs"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "reportlab>=4.2",
+  "pydantic>=2.9",
+]
+
+[project.scripts]
+dpdp-scan = "dpdp_scanner.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

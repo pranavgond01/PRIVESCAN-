@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DPDP Act Compliance Scanner — India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .tab-active { border-bottom: 2px solid #2563eb; color: #1d4ed8; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 text-xs font-semibold rounded bg-orange-500/20 text-orange-300 border border-orange-500/30">INDIA • DPDP ACT 2023</span>
+          <h1 class="text-xl font-bold tracking-tight">DPDP Compliance &amp; PII Scanner</h1>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Discover PII across code, SQLite DBs &amp; logs • Trace data flows • Catch consent &amp; retention gaps</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="btn-json" href="/api/report/json" class="px-3 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">Export JSON</a>
+        <a id="btn-pdf" href="/api/report/pdf" class="px-3 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition shadow">Download PDF Audit Report</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
+    <!-- Scan Target Bar -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-[260px]">
+          <label class="block text-xs font-medium text-slate-500 mb-1">GitHub Repo URL or Local Folder Path</label>
+          <input id="target-path" type="text" placeholder="e.g. https://github.com/owner/repo or C:\path\to\project (blank = demo repo)"
+                 onkeydown="if(event.key==='Enter') runScan()"
+                 class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="flex items-end gap-2 pt-4">
+          <button id="btn-scan" onclick="runScan()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white transition">Scan Target</button>
+          <button id="btn-demo" onclick="runDemoScan()" class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-800 border border-slate-300 transition">Scan Demo Startup</button>
+        </div>
+      </div>
+      <div id="scan-status" class="hidden text-xs px-3 py-2 rounded-lg"></div>
+    </section>
+
+    <!-- KPI Cards (clickable for instant detail inspection) -->
+    <section id="kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <button type="button" data-card="score" onclick="inspectCard('score')" class="kpi-card text-left bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-blue-400 hover:shadow transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-500 font-medium">DPDP Readiness Score</p>
+          <span class="text-[10px] text-slate-400">Inspect</span>
+        </div>
+        <p id="kpi-score" class="text-3xl font-bold mt-1 text-slate-900">0/100</p>
+        <span id="kpi-risk" class="inline-block mt-1 px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 text-slate-600">NOT SCANNED</span>
+      </button>
+      <button type="button" data-card="pii" onclick="inspectCard('pii')" class="kpi-card text-left bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-indigo-400 hover:shadow transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-500 font-medium">PII Entities Detected</p>
+          <span class="text-[10px] text-slate-400">Inspect</span>
+        </div>
+        <p id="kpi-pii" class="text-3xl font-bold mt-1 text-indigo-600">0</p>
+        <p id="kpi-assets" class="text-xs text-slate-400 mt-1">0 files, 0 DBs, 0 logs</p>
+      </button>
+      <button type="button" data-card="leaks" onclick="inspectCard('leaks')" class="kpi-card text-left bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-rose-400 hover:shadow transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-500 font-medium">Sensitive Data Leaks</p>
+          <span class="text-[10px] text-slate-400">Inspect</span>
+        </div>
+        <p id="kpi-leaks" class="text-3xl font-bold mt-1 text-rose-600">0</p>
+        <p class="text-xs text-slate-400 mt-1">Logs, code &amp; 3rd-party</p>
+      </button>
+      <button type="button" data-card="consent" onclick="inspectCard('consent')" class="kpi-card text-left bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-amber-400 hover:shadow transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-500 font-medium">Consent Gaps Failed</p>
+          <span class="text-[10px] text-slate-400">Inspect</span>
+        </div>
+        <p id="kpi-consent" class="text-3xl font-bold mt-1 text-amber-600">0</p>
+        <p class="text-xs text-slate-400 mt-1">DPDP Sec 5 &amp; 6</p>
+      </button>
+      <button type="button" data-card="retention" onclick="inspectCard('retention')" class="kpi-card text-left bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-orange-400 hover:shadow transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-500 font-medium">Retention Gaps Failed</p>
+          <span class="text-[10px] text-slate-400">Inspect</span>
+        </div>
+        <p id="kpi-retention" class="text-3xl font-bold mt-1 text-orange-600">0</p>
+        <p class="text-xs text-slate-400 mt-1">DPDP Sec 8(7) &amp; 12</p>
+      </button>
+    </section>
+
+    <!-- Card Detail Drawer (shown when a KPI card is clicked) -->
+    <section id="card-inspector" class="hidden bg-white rounded-xl border-2 border-blue-200 p-4 shadow-sm space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div>
+          <h2 id="inspector-title" class="text-sm font-bold text-slate-900">Details</h2>
+          <p id="inspector-sub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeInspector()" class="px-2.5 py-1 text-xs rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600">Close</button>
+      </div>
+      <div id="inspector-body" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
+    </section>
+
+    <!-- PII Type Breakdown Pills -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <h2 class="text-sm font-semibold text-slate-800 mb-2">PII Data Map Breakdown</h2>
+      <div id="pii-pills" class="flex flex-wrap gap-2 text-xs text-slate-500">Enter a GitHub URL or folder path and click Scan Target (or click Scan Demo Startup).</div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="border-b border-slate-200 px-4 flex flex-wrap gap-6 text-sm text-slate-600">
+        <button class="py-3 tab-active" data-tab="tab-flow" onclick="switchTab(this, 'tab-flow')">1. Data Flow Map</button>
+        <button class="py-3" data-tab="tab-leaks" onclick="switchTab(this, 'tab-leaks')">2. Leaks &amp; Risky Code</button>
+        <button class="py-3" data-tab="tab-pii" onclick="switchTab(this, 'tab-pii')">3. PII Inventory</button>
+        <button class="py-3" data-tab="tab-gaps" onclick="switchTab(this, 'tab-gaps')">4. Consent &amp; Retention Gaps</button>
+        <button class="py-3" data-tab="tab-actions" onclick="switchTab(this, 'tab-actions')">5. Action Plan</button>
+      </div>
+
+      <div class="p-5">
+        <!-- Data Flow -->
+        <div id="tab-flow" class="tab-panel space-y-4">
+          <div class="grid md:grid-cols-5 gap-3" id="flow-columns"></div>
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">End-to-End Lineage Paths</h3>
+            <div id="flow-paths" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Leaks -->
+        <div id="tab-leaks" class="tab-panel hidden overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500">
+                <th class="py-2 pr-3">Severity</th>
+                <th class="py-2 pr-3">Kind</th>
+                <th class="py-2 pr-3">Location</th>
+                <th class="py-2 pr-3">Sink</th>
+                <th class="py-2 pr-3">PII Types</th>
+                <th class="py-2 pr-3">Code / Log Snippet</th>
+                <th class="py-2">Remediation</th>
+              </tr>
+            </thead>
+            <tbody id="leaks-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- PII Inventory -->
+        <div id="tab-pii" class="tab-panel hidden overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500">
+                <th class="py-2 pr-3">PII Type</th>
+                <th class="py-2 pr-3">Source</th>
+                <th class="py-2 pr-3">Location</th>
+                <th class="py-2 pr-3">Masked Preview</th>
+                <th class="py-2 pr-3">Validation</th>
+                <th class="py-2">Severity</th>
+              </tr>
+            </thead>
+            <tbody id="pii-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- Consent & Retention Gaps -->
+        <div id="tab-gaps" class="tab-panel hidden space-y-3"></div>
+
+        <!-- Actions -->
+        <div id="tab-actions" class="tab-panel hidden space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let LAST_REPORT = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function sevBadge(sev) {
+      const map = {
+        CRITICAL: 'bg-rose-100 text-rose-800 border-rose-200',
+        HIGH: 'bg-orange-100 text-orange-800 border-orange-200',
+        MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
+        LOW: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        INFO: 'bg-slate-100 text-slate-700 border-slate-200',
+      };
+      return `<span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${map[sev] || map.INFO}">${esc(sev)}</span>`;
+    }
+
+    function switchTab(btn, id) {
+      document.querySelectorAll('[data-tab]').forEach(b => b.classList.remove('tab-active'));
+      if (btn) btn.classList.add('tab-active');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeInspector() {
+      document.getElementById('card-inspector').classList.add('hidden');
+      document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('ring-2', 'ring-blue-500'));
+    }
+
+    function inspectCard(kind) {
+      document.querySelectorAll('.kpi-card').forEach(c => {
+        c.classList.toggle('ring-2', c.dataset.card === kind);
+        c.classList.toggle('ring-blue-500', c.dataset.card === kind);
+      });
+
+      const panel = document.getElementById('card-inspector');
+      const titleEl = document.getElementById('inspector-title');
+      const subEl = document.getElementById('inspector-sub');
+      const bodyEl = document.getElementById('inspector-body');
+      panel.classList.remove('hidden');
+
+      if (!LAST_REPORT) {
+        titleEl.textContent = 'No Scan Results Yet';
+        subEl.textContent = 'Run a scan first to inspect detailed findings.';
+        bodyEl.innerHTML = '<p class="text-slate-500">Enter a GitHub URL or folder path above, or click Scan Demo Startup.</p>';
+        return;
+      }
+
+      const d = LAST_REPORT;
+      const s = d.summary;
+
+      if (kind === 'leaks') {
+        switchTab(document.querySelector('[data-tab="tab-leaks"]'), 'tab-leaks');
+        titleEl.textContent = `Sensitive Data Leaks (${d.leak_findings.length})`;
+        subEl.textContent = 'Exact code lines, log files, or 3rd-party analytics calls exposing personal data';
+        bodyEl.innerHTML = d.leak_findings.map(l => `
+          <div class="p-3 rounded-lg border border-rose-200 bg-rose-50/40 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-semibold text-slate-900">
+                ${sevBadge(l.severity)}
+                <span class="ml-1">${esc(l.leak_kind)}</span>
+                &bull; <span class="font-mono text-rose-700">${esc(l.file_path || l.location)}${l.line_number ? ` (Line ${l.line_number})` : ''}</span>
+              </div>
+              <div class="flex flex-wrap gap-1">${(l.pii_types || []).map(p => `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">${esc(p)}</span>`).join('')}</div>
+            </div>
+            <div>
+              <div class="text-[11px] font-semibold text-slate-500 mb-0.5">Current Leaking Line (${esc(l.location)}):</div>
+              <div class="font-mono text-[11px] bg-slate-900 text-rose-200 px-2.5 py-1.5 rounded overflow-x-auto">${esc(l.snippet || l.sink)}</div>
+            </div>
+            ${l.fix_example ? `
+              <div>
+                <div class="text-[11px] font-semibold text-emerald-700 mb-0.5">Recommended Fix Tip:</div>
+                <pre class="font-mono text-[11px] bg-emerald-950 text-emerald-100 px-2.5 py-2 rounded overflow-x-auto whitespace-pre-wrap">${esc(l.fix_example)}</pre>
+              </div>
+            ` : ''}
+            <div class="text-slate-600"><b>Sink:</b> <span class="font-mono">${esc(l.sink)}</span> &bull; <b>Guidance:</b> ${esc(l.remediation)}</div>
+          </div>
+        `).join('') || '<p class="text-emerald-700 font-medium">No sensitive data leaks detected in this target.</p>';
+      } else if (kind === 'pii') {
+        switchTab(document.querySelector('[data-tab="tab-pii"]'), 'tab-pii');
+        titleEl.textContent = `PII Entities Detected (${d.pii_findings.length})`;
+        subEl.textContent = 'Where personal data appears across source files, databases, and logs';
+        bodyEl.innerHTML = d.pii_findings.map(p => `
+          <div class="p-2.5 rounded-lg border border-indigo-200 bg-indigo-50/30 space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><span class="font-bold text-indigo-800">${esc(p.pii_type)}</span> <span class="text-slate-500">(${esc(p.source_kind)})</span> &bull; <span class="font-mono">${esc(p.location)}</span></div>
+              <div>${sevBadge(p.severity)}</div>
+            </div>
+            <div class="text-slate-700"><b>Preview:</b> <span class="font-mono">${esc(p.matched_preview)}</span> &bull; <b>Check:</b> ${esc(p.validation_method)}</div>
+            ${p.context ? `<div class="font-mono text-[11px] bg-white border border-slate-200 px-2 py-1 rounded text-slate-700">${esc(p.context)}</div>` : ''}
+          </div>
+        `).join('') || '<p class="text-slate-500">No PII entities detected.</p>';
+      } else if (kind === 'consent') {
+        switchTab(document.querySelector('[data-tab="tab-gaps"]'), 'tab-gaps');
+        titleEl.textContent = `Consent & Notice Checks (${s.consent_gaps_failed} failed)`;
+        subEl.textContent = 'DPDP Act Sections 5 & 6 audit findings';
+        bodyEl.innerHTML = (d.consent_gaps || []).map(g => `
+          <div class="p-2.5 rounded-lg border ${g.status === 'FAIL' ? 'border-rose-200 bg-rose-50/40' : 'border-emerald-200 bg-emerald-50/40'}">
+            <div class="flex items-center justify-between"><b>${esc(g.check_name)}</b><span class="px-2 py-0.5 rounded text-[11px] font-bold ${g.status === 'FAIL' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">${esc(g.status)}</span></div>
+            <div class="text-slate-600 mt-1">${esc(g.evidence)}</div>
+            <div class="text-blue-800 mt-0.5"><b>Fix:</b> ${esc(g.recommendation)}</div>
+          </div>
+        `).join('') || '<p class="text-slate-500">No consent checks applicable (no PII detected).</p>';
+      } else if (kind === 'retention') {
+        switchTab(document.querySelector('[data-tab="tab-gaps"]'), 'tab-gaps');
+        titleEl.textContent = `Retention & Erasure Checks (${s.retention_gaps_failed} failed)`;
+        subEl.textContent = 'DPDP Act Sections 8(7) & 12 audit findings';
+        bodyEl.innerHTML = (d.retention_gaps || []).map(g => `
+          <div class="p-2.5 rounded-lg border ${g.status === 'FAIL' ? 'border-rose-200 bg-rose-50/40' : g.status === 'WARN' ? 'border-amber-200 bg-amber-50/40' : 'border-emerald-200 bg-emerald-50/40'}">
+            <div class="flex items-center justify-between"><b>${esc(g.check_name)}</b><span class="px-2 py-0.5 rounded text-[11px] font-bold ${g.status === 'FAIL' ? 'bg-rose-600 text-white' : g.status === 'WARN' ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'}">${esc(g.status)}</span></div>
+            <div class="text-slate-600 mt-1">${esc(g.evidence)}</div>
+            <div class="text-blue-800 mt-0.5"><b>Fix:</b> ${esc(g.recommendation)}</div>
+          </div>
+        `).join('') || '<p class="text-emerald-700 font-medium">No retention gaps detected.</p>';
+      } else if (kind === 'score') {
+        switchTab(document.querySelector('[data-tab="tab-actions"]'), 'tab-actions');
+        titleEl.textContent = `DPDP Readiness Score: ${s.compliance_score}/100 (${s.risk_level})`;
+        subEl.textContent = `Target: ${s.target_path}`;
+        bodyEl.innerHTML = `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
+            Score starts at 100 and deducts points for unmasked PII in databases, log/3rd-party leaks, and failed Consent or Retention checks.
+            Currently: <b>${s.total_leak_findings}</b> leak(s), <b>${s.consent_gaps_failed}</b> consent gap(s), <b>${s.retention_gaps_failed}</b> retention gap(s).
+          </div>
+        ` + ((d.recommended_actions || []).map(a => `
+          <div class="p-2.5 rounded-lg border border-slate-200 bg-white flex items-start gap-2">
+            <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${a.priority === 'P0' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">${esc(a.priority)}</span>
+            <div><b>${esc(a.title)}</b> (${esc(a.dpdp_section)}): <span class="text-slate-600">${esc(a.detail)}</span></div>
+          </div>
+        `).join('') || '<p class="text-emerald-700">No remediation actions needed.</p>');
+      }
+    }
+
+    function renderReport(data) {
+      LAST_REPORT = data;
+      closeInspector();
+      const s = data.summary;
+      document.getElementById('kpi-score').textContent = `${s.compliance_score}/100`;
+      const riskEl = document.getElementById('kpi-risk');
+      riskEl.textContent = `RISK: ${s.risk_level}`;
+      riskEl.className = `inline-block mt-1 px-2 py-0.5 text-xs font-semibold rounded ${
+        s.risk_level === 'CRITICAL' ? 'bg-rose-100 text-rose-700' :
+        s.risk_level === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+        s.risk_level === 'MEDIUM' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'
+      }`;
+      document.getElementById('kpi-pii').textContent = s.total_pii_findings;
+      document.getElementById('kpi-assets').textContent = `${s.files_scanned} files, ${s.databases_scanned} DBs, ${s.logs_scanned} logs`;
+      document.getElementById('kpi-leaks').textContent = s.total_leak_findings;
+      document.getElementById('kpi-consent').textContent = s.consent_gaps_failed;
+      document.getElementById('kpi-retention').textContent = s.retention_gaps_failed;
+
+      // Update export links if custom path used
+      const q = s.target_path ? `?target_path=${encodeURIComponent(s.target_path)}` : '';
+      document.getElementById('btn-json').href = `/api/report/json${q}`;
+      document.getElementById('btn-pdf').href = `/api/report/pdf${q}`;
+
+      // PII breakdown pills
+      const pills = Object.entries(s.pii_breakdown || {}).map(([k, v]) =>
+        `<span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-medium">${esc(k)}: <b>${v}</b></span>`
+      ).join('');
+      document.getElementById('pii-pills').innerHTML = pills || '<span class="text-slate-400">No PII detected.</span>';
+
+      // Data Flow Columns
+      const layers = [
+        { key: 'collection', title: 'Collection Forms', color: 'border-sky-300 bg-sky-50' },
+        { key: 'api', title: 'Backend APIs', color: 'border-indigo-300 bg-indigo-50' },
+        { key: 'storage', title: 'Databases', color: 'border-emerald-300 bg-emerald-50' },
+        { key: 'external', title: '3rd-Party Services', color: 'border-amber-300 bg-amber-50' },
+        { key: 'logs', title: 'Log Sinks & Files', color: 'border-rose-300 bg-rose-50' },
+      ];
+      document.getElementById('flow-columns').innerHTML = layers.map(l => {
+        const nodes = (data.data_flow.nodes || []).filter(n => n.layer === l.key);
+        const cards = nodes.map(n => `
+          <div class="p-2.5 rounded-lg border ${l.color} text-xs">
+            <div class="font-semibold text-slate-800">${esc(n.label)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${esc(n.location)}</div>
+            <div class="mt-1.5 flex flex-wrap gap-1">${(n.pii_fields || []).map(p => `<span class="px-1.5 py-0.5 rounded bg-white/80 border border-slate-200 text-[10px] font-medium">${esc(p)}</span>`).join('')}</div>
+          </div>
+        `).join('') || '<div class="text-xs text-slate-400 italic">None discovered</div>';
+        return `<div class="space-y-2"><h3 class="text-xs font-semibold uppercase text-slate-500">${l.title}</h3>${cards}</div>`;
+      }).join('');
+
+      document.getElementById('flow-paths').innerHTML = (data.data_flow.paths || []).map(chain =>
+        `<div class="p-2 rounded bg-slate-50 border border-slate-200 font-mono text-[11px]">${chain.map(c => `<span class="px-1.5 py-0.5 bg-white rounded border border-slate-200">${esc(c)}</span>`).join(' <span class="text-slate-400">&rarr;</span> ')}</div>`
+      ).join('') || '<p class="text-slate-400">No end-to-end lineage paths traced.</p>';
+
+      // Leaks table
+      document.getElementById('leaks-body').innerHTML = (data.leak_findings || []).map(l => `
+        <tr class="hover:bg-slate-50 align-top">
+          <td class="py-2.5 pr-3">${sevBadge(l.severity)}</td>
+          <td class="py-2.5 pr-3 font-medium">${esc(l.leak_kind)}</td>
+          <td class="py-2.5 pr-3 font-mono text-[11px]">${esc(l.location)}</td>
+          <td class="py-2.5 pr-3 font-mono">${esc(l.sink)}</td>
+          <td class="py-2.5 pr-3">${(l.pii_types || []).map(p => `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 mr-1">${esc(p)}</span>`).join('')}</td>
+          <td class="py-2.5 pr-3 font-mono text-[11px] text-slate-700 max-w-xs truncate" title="${esc(l.snippet)}">${esc(l.snippet)}</td>
+          <td class="py-2.5 text-slate-600 space-y-1">
+            <div>${esc(l.remediation)}</div>
+            ${l.fix_example ? `<pre class="font-mono text-[10px] bg-emerald-50 border border-emerald-200 text-emerald-900 px-2 py-1 rounded whitespace-pre-wrap">${esc(l.fix_example)}</pre>` : ''}
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="py-4 text-slate-400">No leaks found.</td></tr>';
+
+      // PII inventory table
+      document.getElementById('pii-body').innerHTML = (data.pii_findings || []).map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 pr-3 font-semibold">${esc(p.pii_type)}</td>
+          <td class="py-2 pr-3">${esc(p.source_kind)}</td>
+          <td class="py-2 pr-3 font-mono text-[11px]">${esc(p.location)}</td>
+          <td class="py-2 pr-3 font-mono">${esc(p.matched_preview)}</td>
+          <td class="py-2 pr-3 text-slate-500">${esc(p.validation_method)}</td>
+          <td class="py-2">${sevBadge(p.severity)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="py-4 text-slate-400">No PII found.</td></tr>';
+
+      // Consent & Retention Gaps
+      const allGaps = [...(data.consent_gaps || []), ...(data.retention_gaps || [])];
+      document.getElementById('tab-gaps').innerHTML = allGaps.map(g => `
+        <div class="p-3.5 rounded-lg border ${g.status === 'FAIL' ? 'border-rose-200 bg-rose-50/40' : g.status === 'WARN' ? 'border-amber-200 bg-amber-50/40' : 'border-emerald-200 bg-emerald-50/40'}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-semibold text-sm text-slate-800">${esc(g.check_name)}</div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded ${g.status === 'FAIL' ? 'bg-rose-600 text-white' : g.status === 'WARN' ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'}">${esc(g.status)}</span>
+              ${sevBadge(g.severity)}
+            </div>
+          </div>
+          <div class="text-xs text-slate-500 mt-1">${esc(g.dpdp_section)}</div>
+          <div class="text-xs text-slate-700 mt-1.5"><b>Evidence:</b> ${esc(g.evidence)}</div>
+          <div class="text-xs text-blue-800 mt-1"><b>Recommendation:</b> ${esc(g.recommendation)}</div>
+        </div>
+      `).join('');
+
+      // Actions
+      document.getElementById('tab-actions').innerHTML = (data.recommended_actions || []).map(a => `
+        <div class="p-3.5 rounded-lg border border-slate-200 bg-slate-50 flex items-start gap-3">
+          <span class="px-2 py-0.5 rounded text-xs font-bold ${a.priority === 'P0' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">${esc(a.priority)}</span>
+          <div>
+            <div class="text-sm font-semibold text-slate-900">${esc(a.title)} <span class="text-xs font-normal text-slate-500">(${esc(a.dpdp_section)})</span></div>
+            <div class="text-xs text-slate-600 mt-1">${esc(a.detail)}</div>
+          </div>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-500">No remediation actions needed.</p>';
+    }
+
+    function setScanStatus(msg, kind = 'info') {
+      const el = document.getElementById('scan-status');
+      if (!msg) {
+        el.classList.add('hidden');
+        return;
+      }
+      const cls = kind === 'error'
+        ? 'text-xs px-3 py-2 rounded-lg bg-rose-50 text-rose-800 border border-rose-200'
+        : 'text-xs px-3 py-2 rounded-lg bg-blue-50 text-blue-800 border border-blue-200';
+      el.className = cls;
+      el.textContent = msg;
+    }
+
+    function setScanning(busy, label = 'Scanning...') {
+      const b1 = document.getElementById('btn-scan');
+      const b2 = document.getElementById('btn-demo');
+      b1.disabled = busy;
+      b2.disabled = busy;
+      b1.textContent = busy ? label : 'Scan Target';
+    }
+
+    async function runDemoScan() {
+      setScanStatus('');
+      setScanning(true, 'Scanning demo...');
+      try {
+        const res = await fetch('/api/scan/demo');
+        const data = await res.json();
+        renderReport(data);
+        setScanStatus(`Scanned: ${data.summary.target_path}`, 'info');
+      } finally {
+        setScanning(false);
+      }
+    }
+
+    async function runScan() {
+      const target = document.getElementById('target-path').value.trim();
+      if (!target) {
+        setScanStatus('Please enter a GitHub repo URL or local folder path, or click "Scan Demo Startup".', 'error');
+        return;
+      }
+      const isGh = target.toLowerCase().includes('github.com/');
+      setScanStatus(isGh ? `Cloning and scanning ${target}...` : `Scanning ${target}...`, 'info');
+      setScanning(true, isGh ? 'Cloning & Scanning...' : 'Scanning...');
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target_path: target || null }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setScanStatus(payload.detail || 'Scan failed', 'error');
+          return;
+        }
+        renderReport(payload);
+        setScanStatus(`Scanned: ${payload.summary.target_path}`, 'info');
+      } catch (err) {
+        setScanStatus(`Request error: ${err.message}`, 'error');
+      } finally {
+        setScanning(false);
+      }
+    }
+
+    function initZeroState() {
+      LAST_REPORT = null;
+      closeInspector();
+      document.getElementById('kpi-score').textContent = '0/100';
+      const riskEl = document.getElementById('kpi-risk');
+      riskEl.textContent = 'NOT SCANNED';
+      riskEl.className = 'inline-block mt-1 px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 text-slate-600';
+      document.getElementById('kpi-pii').textContent = '0';
+      document.getElementById('kpi-assets').textContent = '0 files, 0 DBs, 0 logs';
+      document.getElementById('kpi-leaks').textContent = '0';
+      document.getElementById('kpi-consent').textContent = '0';
+      document.getElementById('kpi-retention').textContent = '0';
+      document.getElementById('pii-pills').innerHTML = '<span class="text-slate-400">No scan run yet. Enter a GitHub repo URL or folder path above, or click Scan Demo Startup.</span>';
+      document.getElementById('flow-columns').innerHTML = '<div class="col-span-5 text-xs text-slate-400">Run a scan to view discovered Data Flow layers.</div>';
+      document.getElementById('flow-paths').innerHTML = '<p class="text-slate-400">No lineage paths yet.</p>';
+      document.getElementById('leaks-body').innerHTML = '<tr><td colspan="7" class="py-4 text-slate-400">Run a scan to inspect leaks.</td></tr>';
+      document.getElementById('pii-body').innerHTML = '<tr><td colspan="6" class="py-4 text-slate-400">Run a scan to inspect PII inventory.</td></tr>';
+      document.getElementById('tab-gaps').innerHTML = '<p class="text-xs text-slate-400">Run a scan to audit consent &amp; retention gaps.</p>';
+      document.getElementById('tab-actions').innerHTML = '<p class="text-xs text-slate-400">Run a scan to generate prioritized actions.</p>';
+    }
+
+    initZeroState();
+  </script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+2026-12-01 10:12:04 INFO POST /api/register user=aarav.sharma@example.in mobile=+91 9876543210 aadhaar=234567890124 pan=ABCPA1234F
+2026-12-01 10:14:22 WARN Payment retry for upi=aarav@okaxis phone=9876543210
+2026-12-01 10:18:09 DEBUG Account deletion requested for priya.verma@example.in aadhaar=345678901238
