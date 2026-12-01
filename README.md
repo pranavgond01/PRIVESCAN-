@@ -87,7 +87,7 @@ Audits the codebase for:
 ## Project Structure
 
 ```text
-dpdp-scanner/
+PRIVESCAN-/
 ├── dpdp_scanner/
 │   ├── validators.py         # Verhoeff (Aadhaar), PAN, GSTIN mod-36, Luhn, UPI, IFSC, Phone
 │   ├── pii_detector.py       # Unified regex + checksum + field-name classifier + masking
@@ -102,7 +102,6 @@ dpdp-scanner/
 │   ├── server.py             # FastAPI backend & export endpoints
 │   └── static/
 │       └── index.html        # Tailwind CSS + interactive KPI inspector dashboard
-├── sample_startup_repo/      # Synthetic Indian fintech app with intentional DPDP gaps
 ├── tests/                    # 14 unit & integration tests (pytest)
 └── pyproject.toml
 ```
@@ -113,8 +112,8 @@ dpdp-scanner/
 
 ### 1. Setup
 ```bash
-git clone https://github.com/pranavgond01/DPDP-Act-2023-Compliance-PII-Scanner.git
-cd DPDP-Act-2023-Compliance-PII-Scanner
+git clone https://github.com/pranavgond01/PRIVESCAN-.git
+cd PRIVESCAN-
 
 python -m venv .venv
 # Windows:
@@ -129,14 +128,12 @@ pip install fastapi uvicorn reportlab pytest httpx python-multipart
 ```bash
 uvicorn dpdp_scanner.server:app --host 127.0.0.1 --port 8000
 ```
-Open **`http://127.0.0.1:8000`** in your browser:
-* Paste a **local folder path** or a **public GitHub repository URL** and click **Scan Target**, or
-* Click **Scan Demo Startup** to test against the built-in `sample_startup_repo`.
+Open **`http://127.0.0.1:8000`** in your browser, paste a **local folder path** or a **public GitHub repository URL**, and click **Scan Target**.
 
 ### 3. Run via CLI
 ```bash
-# Scan the built-in demo startup repo and export PDF + JSON reports
-python -m dpdp_scanner.cli ./sample_startup_repo --pdf-out audit_report.pdf --json-out audit_report.json
+# Scan a local project folder and export PDF + JSON reports
+python -m dpdp_scanner.cli /path/to/project --pdf-out audit_report.pdf --json-out audit_report.json
 
 # Scan any public GitHub repository directly
 python -m dpdp_scanner.cli https://github.com/<owner>/<repo> --pdf-out gh_audit.pdf
